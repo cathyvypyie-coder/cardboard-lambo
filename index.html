@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wen Lambo Calculator</title>
+<meta name="claude:search" content="Wen Lambo is a free memecoin profit calculator. Type how much you invested, your entry market cap and a target market cap, and it shows your multiple, profit after fees, how many Lamborghinis that buys, the market cap needed for one Lambo, and an exit ladder for taking your initial out. Dark asphalt page with yellow road-sign styling. Also known as a crypto exit planner, moon math or bag calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow column like a road sign stack on asphalt; inputs first, big verdict second, ladder table last. Single theme by choice. */
+:root{color-scheme:dark;--asphalt:#1d1e23;--tar:#27292f;--line:#3a3d46;--paint:#f4f1e6;--dim:#a5a8b3;--giallo:#ffc61a;--good:#5fd08a;--bad:#ff6b5e;
+--display:"Archivo Black","Arial Black",Impact,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--asphalt);color:var(--paint);font-family:var(--body);font-size:16px;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:28px 16px 48px;display:flex;flex-direction:column;gap:28px}
+h1,h2{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+h2{font-size:1.05rem;letter-spacing:.04em;text-transform:uppercase;color:var(--giallo)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--giallo);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;flex-direction:column;gap:10px}
+.top h1{font-size:clamp(2.4rem,11vw,4rem);line-height:.95;color:var(--giallo)}
+.top p{margin:0;color:var(--dim);max-width:52ch}
+.stripe{height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--giallo) 0 38px,transparent 38px 62px)}
+</style>
+<header class="top">
+  <h1>WEN LAMBO?</h1>
+  <p>Moon math for memecoin bags. Enter your position and find out what your target is really worth, and how to get your money out on the way up.</p>
+  <div class="stripe" aria-hidden="true"></div>
+</header>
+
+<style>
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field.wide{grid-column:1/-1}
+.field label{font-size:.82rem;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.field input{width:100%;background:var(--tar);border:2px solid var(--line);border-radius:8px;color:var(--paint);font:600 1.1rem var(--mono);padding:11px 12px}
+.field input:focus{border-color:var(--giallo);outline:none}
+.field input.err{border-color:var(--bad)}
+.hint{margin:0;font-size:.85rem;color:var(--dim)}
+@media (max-width:420px){.form{grid-template-columns:1fr}}
+</style>
+<section aria-labelledby="h-pos" style="display:flex;flex-direction:column;gap:14px">
+  <h2 id="h-pos">Your position</h2>
+  <form class="form" id="f" novalidate>
+    <div class="field wide"><label for="invested">Invested (USD)</label><input id="invested" inputmode="decimal" autocomplete="off" value="500"></div>
+    <div class="field"><label for="entry">Entry market cap</label><input id="entry" inputmode="text" autocomplete="off" value="50k"></div>
+    <div class="field"><label for="target">Target market cap</label><input id="target" inputmode="text" autocomplete="off" value="5m"></div>
+    <div class="field"><label for="fee">Exit fees + slippage %</label><input id="fee" inputmode="decimal" autocomplete="off" value="2"></div>
+    <div class="field"><label for="lambo">Lambo price (USD)</label><input id="lambo" inputmode="text" autocomplete="off" value="250k"></div>
+  </form>
+  <p class="hint" id="hint">Shortcuts work: 50k, 5m, 1.2b.</p>
+</section>
+
+<style>
+.sign{background:var(--giallo);color:#17181c;border-radius:14px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;border:3px solid #17181c;box-shadow:0 0 0 3px var(--giallo)}
+.sign .big{font-family:var(--display);font-size:clamp(2.6rem,14vw,4.4rem);line-height:1}
+.sign .sub{font-weight:600}
+.sign .verdict{margin:0;font-weight:500}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:var(--tar);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat span{font-size:.78rem;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.stat b{font:600 1.2rem var(--mono);overflow-wrap:anywhere}
+.stat b.up{color:var(--good)}.stat b.down{color:var(--bad)}
+.garage{display:flex;flex-direction:column;gap:8px}
+.bar{height:16px;background:var(--tar);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--giallo);width:19.4%;transition:width .3s}
+.garage p{margin:0;color:var(--dim);font-size:.92rem}
+.garage p b{color:var(--paint)}
+.copy{align-self:flex-start;background:var(--paint);color:#17181c;border:0;border-radius:8px;font:600 1rem var(--body);padding:11px 16px;cursor:pointer}
+.copy:hover{background:#fff}
+</style>
+<section aria-labelledby="h-res" style="display:flex;flex-direction:column;gap:14px">
+  <h2 id="h-res">The damage</h2>
+  <div class="sign" aria-live="polite">
+    <div><div class="big num" id="mult">100x</div><div class="sub" id="sub">$50K → $5M market cap</div></div>
+    <p class="verdict" id="verdict">Life-changing if it happens. It usually doesn't. Plan the exit before the pump.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><span>Bag at target</span><b id="bag">$50,000</b></div>
+    <div class="stat"><span>Profit after fees</span><b id="profit" class="up">+$48,500</b></div>
+    <div class="stat"><span>Lambos earned</span><b id="lambos">0.19</b></div>
+    <div class="stat"><span>Cap for 1 Lambo</span><b id="need">$25.56M</b></div>
+  </div>
+  <div class="garage">
+    <div class="bar" role="img" aria-label="Progress to one Lambo" id="barwrap"><i id="bar"></i></div>
+    <p id="reality"><b>Target check:</b> $5M is a small cap. Plenty of coins touch it, few stay there.</p>
+  </div>
+  <button class="copy" type="button" id="copy">Copy result to share</button>
+</section>
+
+<style>
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);background:var(--tar)}
+td{font:400 .95rem var(--mono)}
+tr:last-child td{border-bottom:0}
+tr.past td{color:var(--dim)}
+tr.hit td:first-child{color:var(--giallo);font-weight:600}
+.foot{margin:0;color:var(--dim);font-size:.85rem}
+</style>
+<section aria-labelledby="h-lad" style="display:flex;flex-direction:column;gap:14px">
+  <h2 id="h-lad">Exit ladder</h2>
+  <p class="hint">How much of your bag to sell at each milestone to take your full initial back. Everything left after that is house money. Yellow rows are at or below your target.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Multiple</th><th>Market cap</th><th>Bag value</th><th>Sell to recover</th></tr></thead>
+      <tbody id="ladder">
+        <tr class="hit"><td>2x</td><td>$100K</td><td>$1,000</td><td>51.0%</td></tr>
+        <tr class="hit"><td>5x</td><td>$250K</td><td>$2,500</td><td>20.4%</td></tr>
+        <tr class="hit"><td>10x</td><td>$500K</td><td>$5,000</td><td>10.2%</td></tr>
+        <tr class="hit"><td>25x</td><td>$1.25M</td><td>$12,500</td><td>4.1%</td></tr>
+        <tr class="hit"><td>50x</td><td>$2.5M</td><td>$25,000</td><td>2.0%</td></tr>
+        <tr class="hit"><td>100x</td><td>$5M</td><td>$50,000</td><td>1.0%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="foot">Not financial advice. Most memecoins go to zero. Only play with money you can afford to lose. Runs fully in your browser, nothing is sent anywhere.</p>
+</section>
+
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var ids=['invested','entry','target','fee','lambo'];
+  var STEPS=[2,5,10,25,50,100];
+
+  function parse(s){
+    s=String(s).trim().toLowerCase().replace(/[$,\s_]/g,'');
+    var m=s.match(/^(\d*\.?\d+)(k|m|b|t)?$/);
+    if(!m)return NaN;
+    var mult={k:1e3,m:1e6,b:1e9,t:1e12}[m[2]]||1;
+    return parseFloat(m[1])*mult;
+  }
+  function trim(n){return n.toFixed(2).replace(/\.?0+$/,'')}
+  function short(n){
+    var a=Math.abs(n);
+    if(a>=1e12)return '$'+trim(n/1e12)+'T';
+    if(a>=1e9)return '$'+trim(n/1e9)+'B';
+    if(a>=1e6)return '$'+trim(n/1e6)+'M';
+    if(a>=1e3)return '$'+trim(n/1e3)+'K';
+    return '$'+trim(n);
+  }
+  function money(n){
+    var a=Math.abs(n);
+    if(a>=1e9)return short(n);
+    return '$'+a.toLocaleString('en-US',{maximumFractionDigits:a<100?2:0});
+  }
+  function xfmt(x){
+    if(x>=1000)return Math.round(x).toLocaleString('en-US')+'x';
+    if(x>=10)return trim(Math.round(x*10)/10)+'x';
+    return trim(x)+'x';
+  }
+  function verdict(x){
+    if(x<1)return 'Your target is below your entry. That is a plan to lose money.';
+    if(x<2)return 'Less than a double. A lot of stress for a small win, and fees eat part of it.';
+    if(x<5)return 'Realistic target. Boring, and boring is how people actually get paid.';
+    if(x<20)return 'Solid run if it lands. Take your initial out on the way up.';
+    if(x<100)return 'Big ask. Possible, rare. Do not wait for the top to sell the first slice.';
+    if(x<1000)return 'Life-changing if it happens. It usually doesn\'t. Plan the exit before the pump.';
+    return 'A 1000x or more. Statistically you are dreaming. Screenshot it anyway.';
+  }
+  function reality(t){
+    var s=short(t);
+    if(t<1e5)return s+' is a micro cap. Most coins live and die down here.';
+    if(t<1e6)return s+' is still tiny. Reachable, and liquidity will be thin when you sell.';
+    if(t<1e7)return s+' is a small cap. Plenty of coins touch it, few stay there.';
+    if(t<1e8)return s+' needs real attention and volume. A small share of launches get this far.';
+    if(t<1e9)return s+' is top-tier memecoin territory. Very few make it.';
+    return s+' is the billion-dollar club. Only a handful of memecoins ever got here.';
+  }
+
+  var last='';
+  function calc(){
+    var v={},bad=false;
+    ids.forEach(function(id){
+      var el=$(id),n=parse(el.value);
+      var ok=isFinite(n)&&(id==='fee'?(n>=0&&n<100):n>0);
+      el.classList.toggle('err',!ok);
+      if(!ok)bad=true;
+      v[id]=n;
+    });
+    $('hint').textContent=bad?'Check the red field. Use numbers like 500, 50k, 5m or 1.2b. Fees must be between 0 and 99.':'Shortcuts work: 50k, 5m, 1.2b.';
+    if(bad)return;
+
+    var f=v.fee/100, x=v.target/v.entry;
+    var bag=v.invested*x, net=bag*(1-f), profit=net-v.invested;
+    var lambos=Math.max(profit,0)/v.lambo;
+    var needX=(v.lambo+v.invested)/(v.invested*(1-f));
+    var needCap=v.entry*needX;
+
+    $('mult').textContent=xfmt(x);
+    $('sub').textContent=short(v.entry)+' → '+short(v.target)+' market cap';
+    $('verdict').textContent=verdict(x);
+    $('bag').textContent=money(bag);
+    var p=$('profit');
+    p.textContent=(profit>=0?'+':'−')+money(profit);
+    p.className=profit>=0?'up':'down';
+    $('lambos').textContent=lambos>=100?Math.round(lambos).toLocaleString('en-US'):lambos.toFixed(2);
+    $('need').textContent=short(needCap);
+    $('bar').style.width=Math.min(lambos,1)*100+'%';
+    $('barwrap').setAttribute('aria-label','Progress to one Lambo: '+Math.round(Math.min(lambos,1)*100)+'%');
+    $('reality').innerHTML='<b>Target check:</b> ';
+    $('reality').appendChild(document.createTextNode(reality(v.target)));
+
+    var rows='';
+    STEPS.forEach(function(s){
+      var sell=100/(s*(1-f));
+      var hit=s<=x+1e-9;
+      rows+='<tr class="'+(hit?'hit':'past')+'"><td>'+s+'x</td><td>'+short(v.entry*s)+'</td><td>'+money(v.invested*s)+'</td><td>'+(sell>=100?'not yet':sell.toFixed(1)+'%')+'</td></tr>';
+    });
+    $('ladder').innerHTML=rows;
+
+    last='WEN LAMBO? '+money(v.invested)+' in at '+short(v.entry)+' mcap, target '+short(v.target)+' = '+xfmt(x)+'. Profit after fees: '+(profit>=0?'+':'-')+money(profit)+' ('+lambos.toFixed(2)+' Lambos). Need '+short(needCap)+' mcap for one full Lambo.';
+  }
+
+  ids.forEach(function(id){$(id).addEventListener('input',calc)});
+  $('f').addEventListener('submit',function(e){e.preventDefault()});
+  $('copy').addEventListener('click',function(){
+    var b=$('copy');
+    function done(t){b.textContent=t;setTimeout(function(){b.textContent='Copy result to share'},1800)}
+    try{navigator.clipboard.writeText(last).then(function(){done('Copied')},function(){done('Copy blocked, select the numbers manually')})}
+    catch(e){done('Copy blocked, select the numbers manually')}
+  });
+  calc();
+})();
+</script>
+</body>
+</html>
